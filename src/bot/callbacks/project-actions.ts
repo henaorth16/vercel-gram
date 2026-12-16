@@ -20,6 +20,36 @@ import {
 } from '../helpers/keyboards.js';
 import { InlineKeyboard } from 'grammy';
 
+/**
+ * Edits a callback message while ignoring Telegram's "message is not modified"
+ * error when refreshed content matches the existing message.
+ */
+async function safeEditMessageText(
+  ctx: BotContext,
+  text: string,
+  other?: Parameters<BotContext['editMessageText']>[1]
+): Promise<boolean> {
+  try {
+    await ctx.editMessageText(text, other);
+    return true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const description =
+      typeof err === 'object' && err !== null && 'description' in err
+        ? String((err as { description?: unknown }).description ?? '')
+        : '';
+
+    if (
+      message.toLowerCase().includes('message is not modified') ||
+      description.toLowerCase().includes('message is not modified')
+    ) {
+      return false;
+    }
+
+    throw err;
+  }
+}
+
 export async function handleProjectDetail(ctx: BotContext): Promise<void> {
   const data = ctx.callbackQuery?.data;
   if (!data) return;
@@ -42,7 +72,7 @@ export async function handleProjectDetail(ctx: BotContext): Promise<void> {
     const latestId = latest?.id;
     const liveUrl = latest?.url;
 
-    await ctx.editMessageText(text, {
+    await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
       reply_markup: makeProjectActionKeyboard(projectName, latestId, liveUrl),
       link_preview_options: { is_disabled: true },
@@ -80,7 +110,7 @@ export async function handleProjectsPage(ctx: BotContext): Promise<void> {
       text += `• *${p.name}* — ${status}\n`;
     }
 
-    await ctx.editMessageText(text, {
+    await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
       reply_markup: makeProjectsKeyboard(projects, page, 5),
     });
@@ -110,7 +140,7 @@ export async function handleProjectsRefresh(ctx: BotContext): Promise<void> {
       text += `• *${p.name}* — ${status}\n`;
     }
 
-    await ctx.editMessageText(text, {
+    await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
       reply_markup: makeProjectsKeyboard(projects, 0, 5),
     });
@@ -135,7 +165,7 @@ export async function handleDeploymentsCallback(ctx: BotContext): Promise<void> 
     const deployments = await getDeployments(token, project.id, 5, teamId);
 
     if (deployments.length === 0) {
-      await ctx.editMessageText(`📜 No deployments found for *${projectName}*.`, {
+      await safeEditMessageText(ctx, `📜 No deployments found for *${projectName}*.`, {
         parse_mode: 'Markdown',
         reply_markup: new InlineKeyboard().text('⬅️ Back', `project:${projectName}`),
       });
@@ -155,7 +185,7 @@ export async function handleDeploymentsCallback(ctx: BotContext): Promise<void> 
     keyboard.text('🔄 Refresh', `deployments:${projectName}`);
     keyboard.text('⬅️ Back to Project', `project:${projectName}`);
 
-    await ctx.editMessageText(msg, {
+    await safeEditMessageText(ctx, msg, {
       parse_mode: 'Markdown',
       reply_markup: keyboard,
       link_preview_options: { is_disabled: true },
@@ -208,7 +238,7 @@ export async function handleAnalyticsCallback(ctx: BotContext): Promise<void> {
       .text('🔄 Refresh', `analytics:${projectName}`)
       .text('⬅️ Back to Project', `project:${projectName}`);
 
-    await ctx.editMessageText(text, {
+    await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
       reply_markup: keyboard,
     });
@@ -228,7 +258,7 @@ export async function handleRedeployPrompt(ctx: BotContext): Promise<void> {
     `⚠️ *Redeploy Confirmation*\n\n` +
     `Are you sure you want to trigger a new deployment for *${projectName}* using build \`${deploymentId}\`?`;
 
-  await ctx.editMessageText(text, {
+  await safeEditMessageText(ctx, text, {
     parse_mode: 'Markdown',
     reply_markup: makeRedeployConfirmKeyboard(projectName, deploymentId),
   });
@@ -258,7 +288,7 @@ export async function handleRedeployExec(ctx: BotContext): Promise<void> {
       .text('📜 View Deployments', `deployments:${projectName}`)
       .text('⬅️ Back to Project', `project:${projectName}`);
 
-    await ctx.editMessageText(text, {
+    await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
       reply_markup: keyboard,
     });
