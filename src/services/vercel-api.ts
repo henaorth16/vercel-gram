@@ -128,25 +128,32 @@ export async function getProject(
 }
 
 /**
- * Retrieves deployment history for a project.
+ * Retrieves deployment history for a project (or the active workspace when projectId is omitted).
  */
 export async function getDeployments(
   token: string,
-  projectId: string,
+  projectId?: string,
   limit = 5,
   teamId?: string | null
 ): Promise<VercelDeployment[]> {
   try {
     const client = createClient(token, teamId);
+    const params: { limit: number; projectId?: string } = { limit };
+    if (projectId) {
+      params.projectId = projectId;
+    }
     const response = await client.get<{ deployments: VercelDeployment[] }>(
       '/v6/deployments',
-      {
-        params: { projectId, limit },
-      }
+      { params }
     );
     return response.data.deployments || [];
   } catch (err) {
-    handleApiError(err, `fetch deployments for project "${projectId}"`);
+    handleApiError(
+      err,
+      projectId
+        ? `fetch deployments for project "${projectId}"`
+        : 'fetch recent deployments'
+    );
   }
 }
 

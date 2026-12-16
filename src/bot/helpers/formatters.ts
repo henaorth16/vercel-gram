@@ -4,6 +4,7 @@ import {
   VercelDeployment,
   WebAnalyticsResult,
 } from '../../services/vercel-types.js';
+import { escapeHtml } from './telegram.js';
 
 export function formatStatusBadge(state?: string): string {
   switch (state?.toUpperCase()) {
@@ -25,8 +26,11 @@ export function formatStatusBadge(state?: string): string {
   }
 }
 
-export function formatTimeAgo(timestamp: number): string {
-  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+export function formatTimeAgo(timestamp?: number): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) {
+    return 'N/A';
+  }
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
@@ -63,19 +67,25 @@ export function formatProjectSummary(project: VercelProject): string {
 
 export function formatDeploymentCard(d: VercelDeployment): string {
   const status = formatStatusBadge(d.readyState || d.state);
-  const time = formatTimeAgo(d.created);
-  const branch = d.meta?.githubCommitRef || 'main';
-  const author = d.meta?.githubCommitAuthorName || d.creator?.username || 'Unknown';
-  const commitMsg = d.meta?.githubCommitMessage
+  const time = formatTimeAgo(d.created ?? d.createdAt);
+  const branch = escapeHtml(d.meta?.githubCommitRef || 'main');
+  const author = escapeHtml(
+    d.meta?.githubCommitAuthorName || d.creator?.username || 'Unknown'
+  );
+  const rawCommit = d.meta?.githubCommitMessage
     ? d.meta.githubCommitMessage.split('\n')[0].slice(0, 60)
     : 'No commit message';
+  const commitMsg = escapeHtml(rawCommit);
+  const deploymentId = escapeHtml(d.uid || d.id || 'unknown');
 
-  let text = `${status} *${d.name}*\n`;
-  text += `• Target: \`${d.target || 'preview'}\` (${branch})\n`;
-  text += `• Commit: _"${commitMsg}"_ by ${author}\n`;
+  let text = `${status} <b>${escapeHtml(d.name)}</b>\n`;
+  text += `• Target: <code>${escapeHtml(d.target || 'preview')}</code> (${branch})\n`;
+  text += `• Commit: <i>"${commitMsg}"</i> by ${author}\n`;
   text += `• Time: ${time}\n`;
-  text += `• Preview: https://${d.url}\n`;
-  text += `• ID: \`${d.uid}\`\n`;
+  if (d.url) {
+    text += `• Preview: https://${escapeHtml(d.url)}\n`;
+  }
+  text += `• ID: <code>${deploymentId}</code>\n`;
 
   return text;
 }

@@ -111,6 +111,43 @@ describe('Project action callbacks - message not modified handling', () => {
     expect(ctx.reply).not.toHaveBeenCalled();
   });
 
+  it('handleDeploymentsCallback escapes HTML and formats commit messages with underscores/symbols', async () => {
+    vi.mocked(vercelApi.getProject).mockResolvedValue({
+      id: 'prj_123',
+      name: 'my-app',
+    } as any);
+    vi.mocked(vercelApi.getDeployments).mockResolvedValue([
+      {
+        uid: 'dpl_err_1',
+        name: 'my-app',
+        url: 'my-app.vercel.app',
+        created: Date.now() - 60_000,
+        state: 'ERROR',
+        readyState: 'ERROR',
+        type: 'LAMBDAS',
+        creator: { uid: 'u1', username: 'dev_user' },
+        target: 'production',
+        meta: {
+          githubCommitRef: 'feat/cron_secret',
+          githubCommitMessage: 'fix: update CRON_SECRET & <App />',
+          githubCommitAuthorName: 'henok_dev',
+        },
+      },
+    ]);
+
+    const editMock = vi.fn().mockResolvedValue({});
+    const ctx = createMockCtx('deployments:my-app', editMock);
+
+    await handleDeploymentsCallback(ctx);
+
+    expect(editMock).toHaveBeenCalledWith(
+      expect.stringContaining('fix: update CRON_SECRET &amp; &lt;App /&gt;'),
+      expect.objectContaining({
+        parse_mode: 'HTML',
+      })
+    );
+  });
+
   it('handleLogsCallback sends HTML-escaped preformatted logs', async () => {
     vi.mocked(vercelApi.getDeploymentLogs).mockResolvedValue(
       'Error in <App /> & ```code``` _test_'

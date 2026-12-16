@@ -1,5 +1,12 @@
 import { BotContext } from '../types.js';
 
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 /**
  * Edits a callback message while ignoring Telegram's "message is not modified"
  * error when refreshed content matches the existing message.

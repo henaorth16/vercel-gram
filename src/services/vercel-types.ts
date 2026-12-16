@@ -55,9 +55,11 @@ export interface VercelProject {
 
 export interface VercelDeployment {
   uid: string;
+  id?: string;
   name: string;
-  url: string;
-  created: number;
+  url?: string;
+  created?: number;
+  createdAt?: number;
   state: DeploymentState;
   readyState: DeploymentState;
   type: string;

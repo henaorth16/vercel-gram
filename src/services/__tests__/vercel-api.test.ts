@@ -78,6 +78,20 @@ describe('Vercel REST API Client', () => {
     });
   });
 
+  it('getDeployments should omit projectId when fetching workspace deployments', async () => {
+    const mockDeployments = [
+      { uid: 'dpl_2', name: 'app-two', state: 'READY', readyState: 'READY' },
+    ];
+    const mockGet = vi.fn().mockResolvedValue({ data: { deployments: mockDeployments } });
+    vi.mocked(axios.create).mockReturnValue({ get: mockGet } as any);
+
+    const res = await getDeployments(token, undefined, 5, teamId);
+    expect(res).toEqual(mockDeployments);
+    expect(mockGet).toHaveBeenCalledWith('/v6/deployments', {
+      params: { limit: 5 },
+    });
+  });
+
   it('getDeploymentLogs should query /v3 events with direction=backward and format log text chronologically', async () => {
     const mockEvents = [
       { created: 2, payload: { text: 'Error: Cannot find module ./App' } },

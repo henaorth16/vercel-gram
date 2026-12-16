@@ -20,7 +20,7 @@ import {
 } from '../helpers/keyboards.js';
 import { InlineKeyboard } from 'grammy';
 import { prisma } from '../../db/client.js';
-import { safeEditMessageText } from '../helpers/telegram.js';
+import { escapeHtml, safeEditMessageText } from '../helpers/telegram.js';
 
 export async function handleProjectDetail(ctx: BotContext): Promise<void> {
   const data = ctx.callbackQuery?.data;
@@ -161,34 +161,32 @@ export async function handleDeploymentsCallback(ctx: BotContext): Promise<void> 
       return;
     }
 
-    let msg = `📜 *Recent Deployments — ${projectName}*\n\n`;
+    let msg = `📜 <b>Recent Deployments — ${escapeHtml(projectName)}</b>\n\n`;
     for (const d of deployments) {
       msg += `${formatDeploymentCard(d)}\n`;
     }
 
     const keyboard = new InlineKeyboard();
     const latest = deployments[0];
-    if (latest && (latest.readyState === 'ERROR' || latest.state === 'ERROR')) {
-      keyboard.text('📄 View Error Logs', `logs:${latest.uid}`).row();
+    const latestId = latest?.uid || latest?.id;
+    if (
+      latest &&
+      latestId &&
+      (latest.readyState === 'ERROR' || latest.state === 'ERROR')
+    ) {
+      keyboard.text('📄 View Error Logs', `logs:${latestId}`).row();
     }
     keyboard.text('🔄 Refresh', `deployments:${projectName}`);
     keyboard.text('⬅️ Back to Project', `project:${projectName}`);
 
     await safeEditMessageText(ctx, msg, {
-      parse_mode: 'Markdown',
+      parse_mode: 'HTML',
       reply_markup: keyboard,
       link_preview_options: { is_disabled: true },
     });
   } catch (err) {
     await ctx.reply(`❌ Failed to fetch deployments: ${(err as Error).message}`);
   }
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
 
 export async function handleLogsCallback(ctx: BotContext): Promise<void> {
