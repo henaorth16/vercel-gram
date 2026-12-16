@@ -150,6 +150,36 @@ export async function getDeployments(
   }
 }
 
+function parseLogEvents(raw: unknown): VercelLogEvent[] {
+  if (Array.isArray(raw)) {
+    return raw as VercelLogEvent[];
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return Array.isArray(parsed) ? (parsed as VercelLogEvent[]) : [];
+      } catch {
+        return [];
+      }
+    }
+    const events: VercelLogEvent[] = [];
+    for (const line of trimmed.split('\n')) {
+      const clean = line.trim();
+      if (!clean) continue;
+      try {
+        events.push(JSON.parse(clean) as VercelLogEvent);
+      } catch {
+        // Ignore malformed NDJSON lines
+      }
+    }
+    return events;
+  }
+  return [];
+}
+
 /**
  * Retrieves build & error logs for a specific deployment.
  * Returns formatted string representing the tail of the build log.
@@ -162,34 +192,35 @@ export async function getDeploymentLogs(
 ): Promise<string> {
   try {
     const client = createClient(token, teamId);
-    const response = await client.get<VercelLogEvent[]>(
-      `/v2/deployments/${encodeURIComponent(deploymentId)}/events`,
+    const response = await client.get<VercelLogEvent[] | string>(
+      `/v3/deployments/${encodeURIComponent(deploymentId)}/events`,
       {
         params: {
-          direction: 'tail',
+          direction: 'backward',
           limit,
         },
       }
     );
 
-    const events = response.data;
-    if (!Array.isArray(events) || events.length === 0) {
+    const events = parseLogEvents(response.data);
+    if (events.length === 0) {
       return 'No log events available for this deployment.';
     }
 
-    // Extract text messages from events
+    // `direction=backward` returns newest events first; reverse to read chronologically
     const lines = events
-      .map((e) => e.payload?.text?.trim())
-      .filter((text): text is string => Boolean(text));
+      .map((e) => (e.payload?.text ?? e.text)?.trim())
+      .filter((text): text is string => Boolean(text))
+      .reverse();
 
     if (lines.length === 0) {
       return 'Log records exist, but contained no terminal text output.';
     }
 
-    // Return the latest lines, capped to 4000 characters for Telegram message limit
+    // Return the latest lines, capped safely for Telegram's message limit
     const combined = lines.join('\n');
-    if (combined.length > 3800) {
-      return '...(truncated)...\n' + combined.slice(-3800);
+    if (combined.length > 3500) {
+      return '...(truncated)...\n' + combined.slice(-3500);
     }
     return combined;
   } catch (err) {
@@ -228,6 +259,26 @@ export async function redeploy(
   }
 }
 
+interface VercelVisitsCountFields {
+  visitors?: number;
+  pageviews?: number;
+  value?: number;
+}
+
+interface VercelVisitsCountResponse extends VercelVisitsCountFields {
+  data?: VercelVisitsCountFields;
+}
+
+function extractVisitsMetrics(payload?: VercelVisitsCountResponse): {
+  visitors: number;
+  pageviews: number | null;
+} {
+  const source = payload?.data ?? payload;
+  const visitors = source?.visitors ?? source?.value ?? 0;
+  const pageviews = typeof source?.pageviews === 'number' ? source.pageviews : null;
+  return { visitors, pageviews };
+}
+
 /**
  * Queries Vercel Web Analytics for 24-hour and 7-day visit metrics.
  * Gracefully handles projects where Web Analytics is disabled.
@@ -243,34 +294,32 @@ export async function getWebAnalytics(
     const oneDayAgo = now - 24 * 60 * 60 * 1000;
     const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
 
-    // Fetch 24h visits
+    const fetchRange = (since: number) =>
+      client.get<VercelVisitsCountResponse>(
+        '/v1/query/web-analytics/visits/count',
+        {
+          params: {
+            projectId,
+            since,
+            until: now,
+          },
+        }
+      );
+
     const [res24h, res7d] = await Promise.all([
-      client.get<{ data?: { value?: number } }>(
-        '/v1/query/web-analytics/visits/count',
-        {
-          params: {
-            projectId,
-            from: oneDayAgo,
-            to: now,
-          },
-        }
-      ),
-      client.get<{ data?: { value?: number } }>(
-        '/v1/query/web-analytics/visits/count',
-        {
-          params: {
-            projectId,
-            from: sevenDaysAgo,
-            to: now,
-          },
-        }
-      ),
+      fetchRange(oneDayAgo),
+      fetchRange(sevenDaysAgo),
     ]);
+
+    const metrics24h = extractVisitsMetrics(res24h.data);
+    const metrics7d = extractVisitsMetrics(res7d.data);
 
     return {
       isEnabled: true,
-      visits24h: res24h.data?.data?.value ?? 0,
-      visits7d: res7d.data?.data?.value ?? 0,
+      visits24h: metrics24h.visitors,
+      visits7d: metrics7d.visitors,
+      pageviews24h: metrics24h.pageviews,
+      pageviews7d: metrics7d.pageviews,
     };
   } catch (err) {
     // If Web Analytics is not enabled or not supported on this project tier, return friendly fallback
@@ -281,6 +330,8 @@ export async function getWebAnalytics(
           isEnabled: false,
           visits24h: null,
           visits7d: null,
+          pageviews24h: null,
+          pageviews7d: null,
           message:
             'Web Analytics is not enabled for this project. You can enable it in Project Settings ➔ Analytics on Vercel.',
         };
@@ -291,6 +342,8 @@ export async function getWebAnalytics(
       isEnabled: false,
       visits24h: null,
       visits7d: null,
+      pageviews24h: null,
+      pageviews7d: null,
       message: `Unable to fetch analytics: ${(err as Error).message}`,
     };
   }

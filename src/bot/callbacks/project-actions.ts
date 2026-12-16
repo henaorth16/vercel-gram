@@ -184,6 +184,13 @@ export async function handleDeploymentsCallback(ctx: BotContext): Promise<void> 
   }
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export async function handleLogsCallback(ctx: BotContext): Promise<void> {
   const data = ctx.callbackQuery?.data;
   if (!data) return;
@@ -198,10 +205,17 @@ export async function handleLogsCallback(ctx: BotContext): Promise<void> {
   try {
     const logs = await getDeploymentLogs(token, deploymentId, teamId, 50);
 
-    let message = `📄 *Build Logs for Deployment* \`${deploymentId}\`:\n\n`;
-    message += `\`\`\`\n${logs}\n\`\`\``;
+    let safeLogs = logs;
+    let escapedBody = escapeHtml(safeLogs);
+    while (escapedBody.length > 3800 && safeLogs.length > 100) {
+      safeLogs = safeLogs.slice(-Math.floor(safeLogs.length * 0.8));
+      escapedBody = escapeHtml(`...(truncated)...\n${safeLogs}`);
+    }
 
-    await ctx.reply(message, { parse_mode: 'Markdown' });
+    const header = `📄 <b>Build Logs for Deployment</b> <code>${escapeHtml(deploymentId)}</code>:\n\n`;
+    await ctx.reply(`${header}<pre>${escapedBody}</pre>`, {
+      parse_mode: 'HTML',
+    });
   } catch (err) {
     await ctx.reply(`❌ Failed to fetch logs: ${(err as Error).message}`);
   }

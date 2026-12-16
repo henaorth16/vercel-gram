@@ -3,6 +3,7 @@ import {
   handleAnalyticsCallback,
   handleProjectsRefresh,
   handleDeploymentsCallback,
+  handleLogsCallback,
 } from '../project-actions.js';
 import * as vercelApi from '../../../services/vercel-api.js';
 import type { BotContext } from '../../types.js';
@@ -108,5 +109,20 @@ describe('Project action callbacks - message not modified handling', () => {
 
     expect(editMock).toHaveBeenCalledTimes(1);
     expect(ctx.reply).not.toHaveBeenCalled();
+  });
+
+  it('handleLogsCallback sends HTML-escaped preformatted logs', async () => {
+    vi.mocked(vercelApi.getDeploymentLogs).mockResolvedValue(
+      'Error in <App /> & ```code``` _test_'
+    );
+
+    const ctx = createMockCtx('logs:dpl_abc123', vi.fn());
+
+    await handleLogsCallback(ctx);
+
+    expect(ctx.reply).toHaveBeenCalledWith(
+      '📄 <b>Build Logs for Deployment</b> <code>dpl_abc123</code>:\n\n<pre>Error in &lt;App /&gt; &amp; ```code``` _test_</pre>',
+      { parse_mode: 'HTML' }
+    );
   });
 });

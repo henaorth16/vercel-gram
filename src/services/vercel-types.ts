@@ -80,11 +80,12 @@ export interface VercelDeployment {
 export interface VercelLogEvent {
   id?: string;
   type?: string;
-  created: number;
-  payload: {
+  created: number | string;
+  text?: string;
+  payload?: {
     id?: string;
     text?: string;
-    date?: number;
+    date?: number | string;
     info?: {
       type?: string;
       name?: string;
@@ -95,6 +96,8 @@ export interface VercelLogEvent {
 export interface WebAnalyticsResult {
   visits24h: number | null;
   visits7d: number | null;
+  pageviews24h?: number | null;
+  pageviews7d?: number | null;
   isEnabled: boolean;
   message?: string;
 }

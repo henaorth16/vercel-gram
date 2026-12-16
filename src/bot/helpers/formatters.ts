@@ -80,6 +80,17 @@ export function formatDeploymentCard(d: VercelDeployment): string {
   return text;
 }
 
+function formatMetricLine(
+  visitors: number | null | undefined,
+  pageviews: number | null | undefined
+): string {
+  const visitorsStr = `*${(visitors ?? 0).toLocaleString()}*`;
+  if (typeof pageviews === 'number') {
+    return `  └ Visitors: ${visitorsStr} | Page Views: *${pageviews.toLocaleString()}*`;
+  }
+  return `  └ Visitors: ${visitorsStr}`;
+}
+
 export function formatAnalyticsCard(
   projectName: string,
   analytics: WebAnalyticsResult
@@ -93,9 +104,9 @@ export function formatAnalyticsCard(
   }
 
   text += `• *Last 24 Hours*:\n`;
-  text += `  └ Total Page Views / Visitors: *${analytics.visits24h?.toLocaleString() ?? 0}*\n\n`;
+  text += `${formatMetricLine(analytics.visits24h, analytics.pageviews24h)}\n\n`;
   text += `• *Last 7 Days*:\n`;
-  text += `  └ Total Page Views / Visitors: *${analytics.visits7d?.toLocaleString() ?? 0}*\n`;
+  text += `${formatMetricLine(analytics.visits7d, analytics.pageviews7d)}\n`;
 
   return text;
 }

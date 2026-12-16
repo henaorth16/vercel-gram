@@ -78,17 +78,31 @@ describe('Vercel REST API Client', () => {
     });
   });
 
-  it('getDeploymentLogs should format log text', async () => {
+  it('getDeploymentLogs should query /v3 events with direction=backward and format log text chronologically', async () => {
     const mockEvents = [
-      { created: 1, payload: { text: 'Building...' } },
       { created: 2, payload: { text: 'Error: Cannot find module ./App' } },
+      { created: 1, payload: { text: 'Building...' } },
     ];
     const mockGet = vi.fn().mockResolvedValue({ data: mockEvents });
     vi.mocked(axios.create).mockReturnValue({ get: mockGet } as any);
 
     const logs = await getDeploymentLogs(token, 'dpl_1');
-    expect(logs).toContain('Building...');
-    expect(logs).toContain('Error: Cannot find module ./App');
+    expect(mockGet).toHaveBeenCalledWith('/v3/deployments/dpl_1/events', {
+      params: { direction: 'backward', limit: 50 },
+    });
+    expect(logs).toBe('Building...\nError: Cannot find module ./App');
+  });
+
+  it('getDeploymentLogs should parse NDJSON string responses and top-level text fields', async () => {
+    const ndjson = [
+      JSON.stringify({ created: 2, text: 'Done!' }),
+      JSON.stringify({ created: 1, payload: { text: 'Starting...' } }),
+    ].join('\n');
+    const mockGet = vi.fn().mockResolvedValue({ data: ndjson });
+    vi.mocked(axios.create).mockReturnValue({ get: mockGet } as any);
+
+    const logs = await getDeploymentLogs(token, 'dpl_2');
+    expect(logs).toBe('Starting...\nDone!');
   });
 
   it('redeploy should trigger deployment with forceNew=1', async () => {
@@ -103,6 +117,37 @@ describe('Vercel REST API Client', () => {
       { name: 'my-app', deploymentId: 'dpl_1' },
       { params: { forceNew: '1' } }
     );
+  });
+
+  it('getWebAnalytics should query with since/until and parse visitors & pageviews', async () => {
+    const mockGet = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { data: { visitors: 4, pageviews: 9 } } })
+      .mockResolvedValueOnce({ data: { visitors: 21, pageviews: 48 } });
+    vi.mocked(axios.create).mockReturnValue({ get: mockGet } as any);
+
+    const analytics = await getWebAnalytics(token, 'prj_1');
+
+    expect(analytics).toEqual({
+      isEnabled: true,
+      visits24h: 4,
+      visits7d: 21,
+      pageviews24h: 9,
+      pageviews7d: 48,
+    });
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(mockGet).toHaveBeenNthCalledWith(1, '/v1/query/web-analytics/visits/count', {
+      params: expect.objectContaining({
+        projectId: 'prj_1',
+        since: expect.any(Number),
+        until: expect.any(Number),
+      }),
+    });
+    const firstParams = mockGet.mock.calls[0][1].params;
+    const secondParams = mockGet.mock.calls[1][1].params;
+    expect(firstParams).not.toHaveProperty('from');
+    expect(firstParams).not.toHaveProperty('to');
+    expect(secondParams.since).toBeLessThan(firstParams.since);
   });
 
   it('getWebAnalytics should gracefully handle disabled analytics without throwing', async () => {
