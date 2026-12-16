@@ -19,7 +19,8 @@ export type DeploymentState =
   | 'BUILDING'
   | 'INITIALIZING'
   | 'QUEUED'
-  | 'CANCELED';
+  | 'CANCELED'
+  | 'PAUSED';
 
 export interface VercelDeploymentSummary {
   id: string;
@@ -96,4 +97,15 @@ export interface WebAnalyticsResult {
   visits7d: number | null;
   isEnabled: boolean;
   message?: string;
+}
+
+export interface VercelWebhookRecord {
+  id: string;
+  url: string;
+  events: string[];
+  projectIds?: string[];
+  ownerId?: string;
+  secret?: string;
+  createdAt: number;
+  updatedAt: number;
 }

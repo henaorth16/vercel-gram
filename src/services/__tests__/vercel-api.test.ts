@@ -9,6 +9,9 @@ import {
   getDeploymentLogs,
   redeploy,
   getWebAnalytics,
+  createVercelWebhook,
+  listVercelWebhooks,
+  deleteVercelWebhook,
 } from '../vercel-api.js';
 
 vi.mock('axios');
@@ -115,5 +118,62 @@ describe('Vercel REST API Client', () => {
     expect(analytics.isEnabled).toBe(false);
     expect(analytics.visits24h).toBeNull();
     expect(analytics.message).toContain('Web Analytics is not enabled');
+  });
+
+  it('createVercelWebhook should post to /v1/webhooks and return secret', async () => {
+    const mockHook = {
+      id: 'hook_1',
+      url: 'https://bot.example.com/api/vercel/abc',
+      events: ['deployment.error'],
+      secret: 'sec_one_time',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const mockPost = vi.fn().mockResolvedValue({ data: mockHook });
+    vi.mocked(axios.create).mockReturnValue({ post: mockPost } as any);
+
+    const res = await createVercelWebhook(
+      token,
+      'https://bot.example.com/api/vercel/abc',
+      ['deployment.error'],
+      teamId
+    );
+    expect(res).toEqual(mockHook);
+    expect(mockPost).toHaveBeenCalledWith('/v1/webhooks', {
+      url: 'https://bot.example.com/api/vercel/abc',
+      events: ['deployment.error'],
+    });
+  });
+
+  it('createVercelWebhook should surface plan restriction on 403', async () => {
+    const axiosError: any = new Error('Forbidden');
+    axiosError.isAxiosError = true;
+    axiosError.response = {
+      status: 403,
+      data: { error: { message: 'Pro plan required' } },
+    };
+    vi.mocked(axios.isAxiosError).mockReturnValue(true);
+    const mockPost = vi.fn().mockRejectedValue(axiosError);
+    vi.mocked(axios.create).mockReturnValue({ post: mockPost } as any);
+
+    await expect(
+      createVercelWebhook(token, 'https://bot.example.com/api/vercel/abc')
+    ).rejects.toThrow(/Pro or Enterprise/);
+  });
+
+  it('listVercelWebhooks and deleteVercelWebhook should call /v1/webhooks endpoints', async () => {
+    const mockGet = vi.fn().mockResolvedValue({ data: [{ id: 'hook_1' }] });
+    const mockDelete = vi.fn().mockResolvedValue({});
+    vi.mocked(axios.create).mockReturnValue({
+      get: mockGet,
+      delete: mockDelete,
+    } as any);
+
+    const hooks = await listVercelWebhooks(token, teamId);
+    expect(hooks).toEqual([{ id: 'hook_1' }]);
+    expect(mockGet).toHaveBeenCalledWith('/v1/webhooks');
+
+    await deleteVercelWebhook(token, 'hook_1', teamId);
+    expect(mockDelete).toHaveBeenCalledWith('/v1/webhooks/hook_1');
   });
 });

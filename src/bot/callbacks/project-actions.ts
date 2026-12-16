@@ -19,36 +19,8 @@ import {
   makeRedeployConfirmKeyboard,
 } from '../helpers/keyboards.js';
 import { InlineKeyboard } from 'grammy';
-
-/**
- * Edits a callback message while ignoring Telegram's "message is not modified"
- * error when refreshed content matches the existing message.
- */
-async function safeEditMessageText(
-  ctx: BotContext,
-  text: string,
-  other?: Parameters<BotContext['editMessageText']>[1]
-): Promise<boolean> {
-  try {
-    await ctx.editMessageText(text, other);
-    return true;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const description =
-      typeof err === 'object' && err !== null && 'description' in err
-        ? String((err as { description?: unknown }).description ?? '')
-        : '';
-
-    if (
-      message.toLowerCase().includes('message is not modified') ||
-      description.toLowerCase().includes('message is not modified')
-    ) {
-      return false;
-    }
-
-    throw err;
-  }
-}
+import { prisma } from '../../db/client.js';
+import { safeEditMessageText } from '../helpers/telegram.js';
 
 export async function handleProjectDetail(ctx: BotContext): Promise<void> {
   const data = ctx.callbackQuery?.data;
@@ -66,6 +38,18 @@ export async function handleProjectDetail(ctx: BotContext): Promise<void> {
 
   try {
     const project = await getProject(token, projectName, teamId);
+    const tracked = await prisma.trackedProject
+      .findUnique({
+        where: {
+          userId_projectId: {
+            userId: ctx.dbUser.id,
+            projectId: project.id,
+          },
+        },
+        select: { isMuted: true },
+      })
+      .catch(() => null);
+
     const text = formatProjectSummary(project);
 
     const latest = project.targets?.production || project.latestDeployments?.[0];
@@ -74,7 +58,12 @@ export async function handleProjectDetail(ctx: BotContext): Promise<void> {
 
     await safeEditMessageText(ctx, text, {
       parse_mode: 'Markdown',
-      reply_markup: makeProjectActionKeyboard(projectName, latestId, liveUrl),
+      reply_markup: makeProjectActionKeyboard(
+        projectName,
+        latestId,
+        liveUrl,
+        tracked?.isMuted ?? false
+      ),
       link_preview_options: { is_disabled: true },
     });
   } catch (err) {

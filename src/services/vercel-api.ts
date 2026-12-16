@@ -6,7 +6,20 @@ import {
   VercelDeployment,
   VercelLogEvent,
   WebAnalyticsResult,
+  VercelWebhookRecord,
 } from './vercel-types.js';
+
+export const DEFAULT_VERCEL_WEBHOOK_EVENTS = [
+  'deployment.created',
+  'deployment.succeeded',
+  'deployment.error',
+  'deployment.canceled',
+  'deployment.promoted',
+  'deployment.rollback',
+  'project.created',
+  'project.removed',
+  'project.renamed',
+] as const;
 
 const VERCEL_API_BASE = 'https://api.vercel.com';
 
@@ -280,5 +293,82 @@ export async function getWebAnalytics(
       visits7d: null,
       message: `Unable to fetch analytics: ${(err as Error).message}`,
     };
+  }
+}
+
+/**
+ * Creates a Vercel Account/Team Webhook (available on Pro and Enterprise plans).
+ * Returns the created webhook including its one-time signing secret.
+ */
+export async function createVercelWebhook(
+  token: string,
+  url: string,
+  events: string[] = [...DEFAULT_VERCEL_WEBHOOK_EVENTS],
+  teamId?: string | null,
+  projectIds?: string[]
+): Promise<VercelWebhookRecord> {
+  try {
+    const client = createClient(token, teamId);
+    const body: { url: string; events: string[]; projectIds?: string[] } = {
+      url,
+      events,
+    };
+    if (projectIds && projectIds.length > 0) {
+      body.projectIds = projectIds;
+    }
+    const response = await client.post<VercelWebhookRecord>('/v1/webhooks', body);
+    return response.data;
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      const apiMsg =
+        (err.response?.data as { error?: { message?: string } })?.error?.message ||
+        err.message;
+
+      if (status === 402 || status === 403) {
+        throw new Error(
+          `Vercel denied webhook creation (${status}): ${apiMsg}. ` +
+            `Note: Programmatic Account/Team Webhooks require a Vercel Pro or Enterprise team.`
+        );
+      }
+    }
+    handleApiError(err, 'create Vercel webhook');
+  }
+}
+
+/**
+ * Lists existing Vercel webhooks for the authenticated user or team.
+ */
+export async function listVercelWebhooks(
+  token: string,
+  teamId?: string | null
+): Promise<VercelWebhookRecord[]> {
+  try {
+    const client = createClient(token, teamId);
+    const response = await client.get<
+      VercelWebhookRecord[] | { webhooks?: VercelWebhookRecord[] }
+    >('/v1/webhooks');
+    if (Array.isArray(response.data)) {
+      return response.data;
+    }
+    return response.data.webhooks || [];
+  } catch (err) {
+    handleApiError(err, 'list Vercel webhooks');
+  }
+}
+
+/**
+ * Deletes a Vercel webhook by ID.
+ */
+export async function deleteVercelWebhook(
+  token: string,
+  webhookId: string,
+  teamId?: string | null
+): Promise<void> {
+  try {
+    const client = createClient(token, teamId);
+    await client.delete(`/v1/webhooks/${encodeURIComponent(webhookId)}`);
+  } catch (err) {
+    handleApiError(err, `delete Vercel webhook "${webhookId}"`);
   }
 }

@@ -12,6 +12,7 @@ export async function handleStart(ctx: BotContext): Promise<void> {
     message += `*Available Commands:*\n`;
     message += `• /projects — Browse projects and deployment statuses\n`;
     message += `• /team — Switch between Personal and Team workspaces\n`;
+    message += `• /webhook — Set up real-time webhook & pause alerts\n`;
     message += `• /about — Learn more about this bot\n`;
     message += `• /privacy — View our detailed Privacy & Security Policy\n`;
     message += `• /disconnect — Purge all credentials and disconnect\n`;

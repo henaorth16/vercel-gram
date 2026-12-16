@@ -12,10 +12,16 @@ import { handleDisconnect } from './commands/disconnect.js';
 import { handleTeam } from './commands/team.js';
 import { handleProjects } from './commands/projects.js';
 import { handleDeployments } from './commands/deployments.js';
+import { handleWebhook } from './commands/webhook.js';
 import {
   handleTeamSelection,
   handleTeamsRefresh,
 } from './callbacks/team-selection.js';
+import {
+  handleWebhookCallback,
+  handleAlertsCallback,
+  handleProjectMuteToggle,
+} from './callbacks/webhook-actions.js';
 import {
   handleProjectDetail,
   handleProjectsPage,
@@ -99,6 +105,8 @@ export function createBot(): Bot<BotContext> {
   bot.command('team', handleTeam);
   bot.command('projects', handleProjects);
   bot.command('deployments', handleDeployments);
+  bot.command('webhook', handleWebhook);
+  bot.command('alerts', handleWebhook);
 
   // Callback Query Handlers
   bot.callbackQuery(/^switch_team:/, handleTeamSelection);
@@ -111,6 +119,9 @@ export function createBot(): Bot<BotContext> {
   bot.callbackQuery(/^analytics:/, handleAnalyticsCallback);
   bot.callbackQuery(/^redeploy_prompt:/, handleRedeployPrompt);
   bot.callbackQuery(/^redeploy_exec:/, handleRedeployExec);
+  bot.callbackQuery(/^webhook:/, handleWebhookCallback);
+  bot.callbackQuery(/^alerts:/, handleAlertsCallback);
+  bot.callbackQuery(/^project_mute:/, handleProjectMuteToggle);
 
   // Error boundary
   bot.catch((err) => {

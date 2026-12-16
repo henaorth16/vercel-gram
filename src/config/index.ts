@@ -18,6 +18,8 @@ const envSchema = z.object({
   TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
   ALLOWED_TELEGRAM_USERS: z.string().optional(),
   VERCEL_URL: z.string().optional(),
+  APP_BASE_URL: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,3 +39,23 @@ export const config = {
         .map(Number)
     : [],
 };
+
+/**
+ * Resolves the public HTTPS base URL for constructing user-facing Vercel webhook URLs.
+ */
+export function getWebhookBaseUrl(): string | null {
+  const explicit = config.APP_BASE_URL?.trim();
+  if (explicit) {
+    return explicit.replace(/\/+$/, '');
+  }
+
+  const vercelUrl = config.VERCEL_URL?.trim();
+  if (vercelUrl) {
+    const normalized = vercelUrl.startsWith('http')
+      ? vercelUrl
+      : `https://${vercelUrl}`;
+    return normalized.replace(/\/+$/, '');
+  }
+
+  return null;
+}

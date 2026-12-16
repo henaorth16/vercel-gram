@@ -18,6 +18,8 @@ export function formatStatusBadge(state?: string): string {
       return '⚪ Queued';
     case 'CANCELED':
       return '⚪ Canceled';
+    case 'PAUSED':
+      return '⏸️ Paused';
     default:
       return '⚪ Unknown';
   }

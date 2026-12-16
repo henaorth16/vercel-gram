@@ -5,6 +5,7 @@ import { BotContext } from '../bot/types.js';
 import { getBot } from '../bot/index.js';
 import { registerVercelWebhookRoute } from './routes/vercel-webhook.js';
 import { registerTelegramWebhookRoute } from './routes/telegram-webhook.js';
+import { registerCronStatusRoute } from './routes/cron-status.js';
 
 export async function createServer(bot: Bot<BotContext>): Promise<FastifyInstance> {
   const server = Fastify({
@@ -64,6 +65,7 @@ export async function createServer(bot: Bot<BotContext>): Promise<FastifyInstanc
   // Register routes
   registerTelegramWebhookRoute(server, bot);
   registerVercelWebhookRoute(server, bot);
+  registerCronStatusRoute(server, bot);
 
   return server;
 }

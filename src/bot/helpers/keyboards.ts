@@ -38,7 +38,8 @@ export function makeProjectsKeyboard(
 export function makeProjectActionKeyboard(
   projectName: string,
   latestDeploymentId?: string,
-  liveUrl?: string
+  liveUrl?: string,
+  isMuted = false
 ): InlineKeyboard {
   const keyboard = new InlineKeyboard();
 
@@ -53,6 +54,13 @@ export function makeProjectActionKeyboard(
       .text('🔄 Redeploy', `redeploy_prompt:${projectName}:${latestDeploymentId}`)
       .row();
   }
+
+  keyboard
+    .text(
+      isMuted ? '🔔 Unmute Alerts' : '🔕 Mute Alerts',
+      `project_mute:${projectName}`
+    )
+    .row();
 
   if (liveUrl) {
     keyboard.url('🌐 Open Live Site', `https://${liveUrl}`).row();
@@ -97,4 +105,72 @@ export function makeTeamsKeyboard(
 
   keyboard.text('🔄 Refresh Workspaces', 'teams_refresh');
   return keyboard;
+}
+
+export function makeWebhookKeyboard(options: {
+  isActive: boolean;
+  hasVercelWebhookId: boolean;
+  canAutoRegister: boolean;
+}): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+
+  if (options.canAutoRegister) {
+    keyboard.text(
+      options.hasVercelWebhookId ? '🔄 Re-sync in Vercel' : '⚡ Auto-Register in Vercel',
+      'webhook:auto_create'
+    );
+  }
+  keyboard.text('🔑 Set Secret', 'webhook:secret_help').row();
+
+  keyboard
+    .text('🔔 Alert Settings', 'alerts:menu')
+    .text('🧪 Test Alert', 'webhook:test')
+    .row();
+
+  keyboard
+    .text(
+      options.isActive ? '⏸️ Pause Webhook' : '▶️ Resume Webhook',
+      'webhook:toggle_active'
+    )
+    .text('🔁 Rotate URL', 'webhook:rotate_url')
+    .row();
+
+  keyboard.text('🗑️ Remove Webhook', 'webhook:delete');
+  return keyboard;
+}
+
+export function makeAlertPreferencesKeyboard(prefs: {
+  notifyOnSuccess: boolean;
+  notifyOnError: boolean;
+  notifyOnCreated: boolean;
+  notifyOnPause: boolean;
+  mutePreviewBuilds: boolean;
+}): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(
+      `${prefs.notifyOnSuccess ? '✅' : '❌'} Build Succeeded`,
+      'alerts:toggle:notifyOnSuccess'
+    )
+    .row()
+    .text(
+      `${prefs.notifyOnError ? '✅' : '❌'} Build Failed`,
+      'alerts:toggle:notifyOnError'
+    )
+    .row()
+    .text(
+      `${prefs.notifyOnCreated ? '✅' : '❌'} Build Started`,
+      'alerts:toggle:notifyOnCreated'
+    )
+    .row()
+    .text(
+      `${prefs.notifyOnPause ? '✅' : '❌'} App Paused / Budget Alerts`,
+      'alerts:toggle:notifyOnPause'
+    )
+    .row()
+    .text(
+      `${prefs.mutePreviewBuilds ? '🔕' : '🔔'} Preview Builds (${prefs.mutePreviewBuilds ? 'Muted' : 'Enabled'})`,
+      'alerts:toggle:mutePreviewBuilds'
+    )
+    .row()
+    .text('⬅️ Back to Webhook', 'webhook:refresh');
 }

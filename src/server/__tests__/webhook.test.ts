@@ -5,12 +5,14 @@ import { Bot } from 'grammy';
 import { BotContext } from '../../bot/types.js';
 import { prisma } from '../../db/client.js';
 import { config } from '../../config/index.js';
+import { encryptToken } from '../../security/crypto.js';
 
 describe('Fastify Server & Webhook Endpoints', () => {
   const secret = 'test_secret_abc123';
   let mockBot: Bot<BotContext>;
 
   beforeEach(async () => {
+    vi.restoreAllMocks();
     mockBot = {
       isRunning: vi.fn().mockReturnValue(false),
       isInited: vi.fn().mockReturnValue(true),
@@ -232,6 +234,7 @@ describe('Fastify Server & Webhook Endpoints', () => {
         notifyOnSuccess: true,
         notifyOnError: true,
         notifyOnCreated: false,
+        notifyOnPause: true,
         mutePreviewBuilds: false,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -259,6 +262,216 @@ describe('Fastify Server & Webhook Endpoints', () => {
       expect.objectContaining({ parse_mode: 'Markdown' })
     );
 
+    await server.close();
+  });
+
+  it('POST /api/vercel/:hookId returns 404 for unknown webhook ID', async () => {
+    const server = await createServer(mockBot);
+    vi.spyOn(prisma.userWebhook, 'findUnique').mockResolvedValue(null);
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/vercel/nonexistent_hook',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ id: 'evt_404', type: 'deployment.succeeded', payload: {} }),
+    });
+
+    expect(response.statusCode).toBe(404);
+    await server.close();
+  });
+
+  it('POST /api/vercel/:hookId verifies per-user encrypted secret and dispatches budget.reached', async () => {
+    const server = await createServer(mockBot);
+    const userSecret = 'user_hook_secret_xyz';
+    const enc = encryptToken(userSecret);
+
+    vi.spyOn(prisma.userWebhook, 'findUnique').mockResolvedValue({
+      id: 'wh_1',
+      userId: 'usr_db_1',
+      publicId: 'hook_public_1',
+      teamId: null,
+      vercelWebhookId: null,
+      encryptedSecret: enc.encrypted,
+      secretIv: enc.iv,
+      secretTag: enc.tag,
+      isActive: true,
+      lastEventAt: null,
+      lastEventType: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      user: {
+        id: 'usr_db_1',
+        telegramId: '555444333',
+        telegramUsername: 'bob',
+        encryptedToken: 'enc',
+        tokenIv: 'iv',
+        tokenTag: 'tag',
+        vercelUserId: 'usr_mock_2',
+        vercelUsername: 'bob',
+        vercelEmail: 'bob@example.com',
+        defaultTeamId: null,
+        notifyOnSuccess: true,
+        notifyOnError: true,
+        notifyOnCreated: false,
+        notifyOnPause: true,
+        mutePreviewBuilds: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    } as any);
+
+    const updateSpy = vi
+      .spyOn(prisma.userWebhook, 'update')
+      .mockResolvedValue({} as any);
+
+    const budgetPayload = JSON.stringify({
+      id: 'evt_budget_1',
+      type: 'budget.reached',
+      createdAt: Date.now(),
+      payload: {
+        budgetId: 'bud_1',
+        budgetAmount: 50,
+        currentSpend: 50.25,
+        thresholdPercent: 100,
+        scope: 'team',
+        scopeName: 'Acme Team',
+      },
+    });
+
+    // 1. Invalid signature rejected
+    const badRes = await server.inject({
+      method: 'POST',
+      url: '/api/vercel/hook_public_1',
+      headers: {
+        'content-type': 'application/json',
+        'x-vercel-signature': 'deadbeef',
+      },
+      payload: budgetPayload,
+    });
+    expect(badRes.statusCode).toBe(401);
+
+    // 2. Valid signature accepted even with mutePreviewBuilds: true
+    const validSig = crypto
+      .createHmac('sha1', userSecret)
+      .update(budgetPayload)
+      .digest('hex');
+
+    const okRes = await server.inject({
+      method: 'POST',
+      url: '/api/vercel/hook_public_1',
+      headers: {
+        'content-type': 'application/json',
+        'x-vercel-signature': validSig,
+      },
+      payload: budgetPayload,
+    });
+
+    expect(okRes.statusCode).toBe(200);
+    expect(JSON.parse(okRes.body).dispatched).toBe(1);
+    expect(mockBot.api.sendMessage).toHaveBeenCalledWith(
+      '555444333',
+      expect.stringContaining('Spend Budget Limit Reached (100%)'),
+      expect.objectContaining({ parse_mode: 'Markdown' })
+    );
+    expect(updateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'wh_1' },
+        data: expect.objectContaining({ lastEventType: 'budget.reached' }),
+      })
+    );
+
+    await server.close();
+  });
+
+  it('POST /api/vercel/:hookId skips muted projects via TrackedProject', async () => {
+    const server = await createServer(mockBot);
+
+    vi.spyOn(prisma.userWebhook, 'findUnique').mockResolvedValue({
+      id: 'wh_2',
+      userId: 'usr_db_muted',
+      publicId: 'hook_public_muted',
+      teamId: null,
+      vercelWebhookId: null,
+      encryptedSecret: null,
+      secretIv: null,
+      secretTag: null,
+      isActive: true,
+      lastEventAt: null,
+      lastEventType: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      user: {
+        id: 'usr_db_muted',
+        telegramId: '111222333',
+        notifyOnSuccess: true,
+        notifyOnError: true,
+        notifyOnCreated: true,
+        notifyOnPause: true,
+        mutePreviewBuilds: false,
+      },
+    } as any);
+
+    vi.spyOn(prisma.userWebhook, 'update').mockResolvedValue({} as any);
+    vi.spyOn(prisma.trackedProject, 'findMany').mockResolvedValue([
+      { userId: 'usr_db_muted' } as any,
+    ]);
+
+    const res = await server.inject({
+      method: 'POST',
+      url: '/api/vercel/hook_public_muted',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({
+        id: 'evt_muted_1',
+        type: 'deployment.succeeded',
+        createdAt: Date.now(),
+        payload: {
+          project: { id: 'prj_muted', name: 'noisy-app' },
+          deployment: { id: 'dpl_99', name: 'noisy-app', target: 'production' },
+        },
+      }),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).dispatched).toBe(0);
+    expect(mockBot.api.sendMessage).not.toHaveBeenCalled();
+
+    await server.close();
+  });
+
+  it('GET /api/cron/check-paused enforces CRON_SECRET', async () => {
+    const originalCronSecret = config.CRON_SECRET;
+    (config as any).CRON_SECRET = undefined;
+    const server = await createServer(mockBot);
+
+    const unconfiguredRes = await server.inject({
+      method: 'GET',
+      url: '/api/cron/check-paused',
+    });
+    expect(unconfiguredRes.statusCode).toBe(503);
+
+    (config as any).CRON_SECRET = 'cron_secret_123';
+    const unauthorizedRes = await server.inject({
+      method: 'GET',
+      url: '/api/cron/check-paused',
+      headers: { authorization: 'Bearer wrong' },
+    });
+    expect(unauthorizedRes.statusCode).toBe(401);
+
+    vi.spyOn(prisma.user, 'findMany').mockResolvedValue([]);
+    const okRes = await server.inject({
+      method: 'GET',
+      url: '/api/cron/check-paused',
+      headers: { authorization: 'Bearer cron_secret_123' },
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(JSON.parse(okRes.body)).toEqual({
+      ok: true,
+      checkedUsers: 0,
+      checkedProjects: 0,
+      alertsSent: 0,
+    });
+
+    (config as any).CRON_SECRET = originalCronSecret;
     await server.close();
   });
 });
