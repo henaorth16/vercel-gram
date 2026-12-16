@@ -30,7 +30,7 @@ export const logger = pino({
     },
   },
   base: {
-    service: 'vercel-telegram-bot',
+    service: 'vercel-gram',
   },
 });
 

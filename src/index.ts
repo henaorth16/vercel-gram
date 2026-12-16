@@ -6,7 +6,7 @@ import { run } from '@grammyjs/runner';
 import { disconnectDb } from './db/client.js';
 
 async function bootstrap() {
-  console.log('🚀 Initializing Vercel Telegram Bot (Local Development)...');
+  console.log('🚀 Initializing vercel-gram (Local Development)...');
 
   // 1. Initialize Telegram Bot
   const bot = getBot();

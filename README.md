@@ -1,4 +1,4 @@
-# Vercel Telegram Bot 🚀
+# vercel-gram 🚀
 
 A modern, multi-user Telegram bot written in Node.js & TypeScript that lets developers track, monitor, and manage their Vercel projects, deployments, build logs, and analytics directly from Telegram.
 
@@ -39,7 +39,7 @@ A modern, multi-user Telegram bot written in Node.js & TypeScript that lets deve
 ### 2. Installation
 ```bash
 git clone <your-repo-url>
-cd vercel-telegram-bot
+cd vercel-gram
 npm install
 ```
 
@@ -117,6 +117,7 @@ In your Vercel Account Settings (or Team Settings) ➔ **Webhooks**:
 | `/team` | Switch active workspace (Personal vs Team) |
 | `/projects` | Browse projects and deployment statuses |
 | `/deployments <project>` | View recent builds and error logs |
+| `/webhook` | Configure webhook URL, signing secret & alert preferences |
 | `/disconnect` | Permanently purge your credentials and disconnect |
 
 ---

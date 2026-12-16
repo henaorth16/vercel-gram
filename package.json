@@ -1,12 +1,12 @@
 {
-  "name": "vercel-telegram-bot",
+  "name": "vercel-gram",
   "version": "1.0.0",
   "description": "Multi-user Telegram bot to track Vercel projects, deployments, build logs, and analytics",
   "main": "dist/index.js",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "npm run db:turso:push && tsc",
+    "build": "tsc",
     "start": "node dist/index.js",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",

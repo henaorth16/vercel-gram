@@ -4,7 +4,7 @@ export async function handleStart(ctx: BotContext): Promise<void> {
   const isConnected = Boolean(ctx.dbUser?.encryptedToken);
   const username = ctx.dbUser?.vercelUsername;
 
-  let message = `*Welcome to Vercel Tracker Bot!*\n\n`;
+  let message = `*Welcome to vercel-gram!*\n\n`;
   message += `Manage, monitor, and track your Vercel projects, deployments, build logs, and analytics right from Telegram.\n\n`;
 
   if (isConnected) {

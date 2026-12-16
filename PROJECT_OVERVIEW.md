@@ -1,7 +1,7 @@
-# Vercel Telegram Bot — Project Overview
+# vercel-gram — Project Overview
 
 ## 1. Project Introduction
-**Vercel Telegram Bot** is a multi-user Node.js application that enables developers and software teams to track, monitor, and manage their Vercel projects directly within Telegram. 
+**vercel-gram** is a multi-user Node.js application that enables developers and software teams to track, monitor, and manage their Vercel projects directly within Telegram. 
 
 Instead of opening the Vercel dashboard or checking email alerts, developers can check deployment statuses, inspect failed build logs, view visitor analytics, trigger redeployments, and receive real-time build notifications in a single Telegram chat or group.
 

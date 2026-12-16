@@ -1,6 +1,6 @@
-# Implementation Plan: Vercel Telegram Bot
+# Implementation Plan: vercel-gram
 
-A step-by-step roadmap for building the Vercel Telegram Bot in Node.js.
+A step-by-step roadmap for building vercel-gram in Node.js.
 
 ---
 

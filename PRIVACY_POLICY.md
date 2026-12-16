@@ -2,7 +2,7 @@
 
 Last updated: November 2026
 
-Your privacy and security are the highest priority of **Vercel Telegram Bot**. This document clearly details how your credentials and information are handled, encrypted, and protected.
+Your privacy and security are the highest priority of **vercel-gram**. This document clearly details how your credentials and information are handled, encrypted, and protected.
 
 ---
 
