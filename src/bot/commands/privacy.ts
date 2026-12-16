@@ -13,7 +13,7 @@ export async function handlePrivacy(ctx: BotContext): Promise<void> {
     `When you submit your token via \`/connect\`, your message is automatically deleted within milliseconds to ensure tokens cannot be viewed by unauthorized persons looking at your device.\n\n` +
     `*5. Instant Data Revocation*\n` +
     `You can run \`/disconnect\` at any moment to permanently erase your user profile, Telegram ID, and encrypted token from our database.\n\n` +
-    `_Full policy details are available in the repository's PRIVACY_POLICY.md file._`;
+    `Full policy details are available in the repository's \`PRIVACY_POLICY.md\` file.`;
 
   await ctx.reply(policy, {
     parse_mode: 'Markdown',

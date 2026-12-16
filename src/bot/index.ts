@@ -5,6 +5,7 @@ import { authMiddleware } from './middleware/auth.js';
 import { extractUpdateMetadata } from '../logging/metadata.js';
 import { createUpdateLogger, logger } from '../logging/logger.js';
 import { handleStart } from './commands/start.js';
+import { handleAbout } from './commands/about.js';
 import { handlePrivacy } from './commands/privacy.js';
 import { handleConnect } from './commands/connect.js';
 import { handleDisconnect } from './commands/disconnect.js';
@@ -91,6 +92,7 @@ export function createBot(): Bot<BotContext> {
   // Command Handlers
   bot.command('start', handleStart);
   bot.command('help', handleStart);
+  bot.command('about', handleAbout);
   bot.command('privacy', handlePrivacy);
   bot.command('connect', handleConnect);
   bot.command('disconnect', handleDisconnect);
