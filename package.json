@@ -14,6 +14,7 @@
     "telegram:webhook": "tsx scripts/set-telegram-webhook.ts",
     "telegram:webhook:info": "tsx scripts/get-telegram-webhook.ts",
     "telegram:webhook:delete": "tsx scripts/delete-telegram-webhook.ts",
+    "telegram:commands": "tsx scripts/set-telegram-commands.ts",
     "test": "vitest run"
   },
   "keywords": [

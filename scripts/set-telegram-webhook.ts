@@ -1,5 +1,6 @@
 import axios from 'axios';
 import dotenv from 'dotenv';
+import { BOT_COMMANDS } from '../src/bot/commands.js';
 
 dotenv.config();
 
@@ -40,6 +41,13 @@ async function main() {
   );
 
   console.log('✅ Telegram Webhook Response:', response.data);
+
+  const commandsResponse = await axios.post(
+    `https://api.telegram.org/bot${botToken}/setMyCommands`,
+    { commands: BOT_COMMANDS }
+  );
+
+  console.log('✅ Telegram Commands Response:', commandsResponse.data);
 }
 
 main().catch((err) => {

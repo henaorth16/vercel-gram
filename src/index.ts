@@ -1,5 +1,6 @@
 import { config } from './config/index.js';
 import { getBot } from './bot/index.js';
+import { BOT_COMMANDS } from './bot/commands.js';
 import { getApp } from './server/app.js';
 import { run } from '@grammyjs/runner';
 import { disconnectDb } from './db/client.js';
@@ -22,6 +23,14 @@ async function bootstrap() {
     }
   } catch (err: any) {
     console.warn('⚠️ Note: Could not check webhook info:', err?.message);
+  }
+
+  // Register Telegram command menu for "/" autocomplete and Menu button
+  try {
+    await bot.api.setMyCommands(BOT_COMMANDS);
+    console.log('✅ Telegram bot command menu synced.');
+  } catch (err: any) {
+    console.warn('⚠️ Note: Could not sync Telegram commands:', err?.message);
   }
 
   // 2. Initialize Fastify HTTP server
