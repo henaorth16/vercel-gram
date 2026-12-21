@@ -74,3 +74,17 @@ model TelegramUpdate {
   @@index([status, createdAt])
 }
 
+model BotUser {
+  id             String   @id @default(cuid())
+  telegramId     String   @unique
+  username       String?
+  firstName      String?
+  startCount     Int      @default(1)
+  firstStartedAt DateTime @default(now())
+  lastStartedAt  DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([lastStartedAt])
+}
+

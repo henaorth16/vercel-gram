@@ -1,6 +1,65 @@
 import { BotContext } from '../types.js';
+import { prisma } from '../../db/client.js';
+import { logger } from '../../logging/logger.js';
+
+function isStartCommand(ctx: BotContext): boolean {
+  if (ctx.updateMeta?.command) {
+    return ctx.updateMeta.command.toLowerCase() === '/start';
+  }
+  const text = ctx.message?.text?.trim();
+  if (text !== undefined) {
+    return /^\/start(?:@\S+)?(?:\s|$)/i.test(text);
+  }
+  return true;
+}
+
+export async function recordBotUserStart(
+  from: { id: number; username?: string; first_name?: string; is_bot?: boolean },
+  log: Pick<typeof logger, 'error'> = logger
+): Promise<void> {
+  if (!from.id || from.is_bot) return;
+
+  const telegramId = String(from.id);
+  const username = from.username || null;
+  const firstName = from.first_name || null;
+  const now = new Date();
+
+  try {
+    await prisma.botUser.upsert({
+      where: { telegramId },
+      create: {
+        telegramId,
+        username,
+        firstName,
+        startCount: 1,
+        firstStartedAt: now,
+        lastStartedAt: now,
+      },
+      update: {
+        username,
+        firstName,
+        startCount: { increment: 1 },
+        lastStartedAt: now,
+      },
+    });
+  } catch (err) {
+    log.error(
+      {
+        processing_step: 'record_bot_user_start',
+        telegram_user_id: telegramId,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      },
+      'Failed to record bot user start in database'
+    );
+  }
+}
 
 export async function handleStart(ctx: BotContext): Promise<void> {
+  if (isStartCommand(ctx) && ctx.from?.id) {
+    await recordBotUserStart(ctx.from, ctx.logger || logger);
+  }
+
   const isConnected = Boolean(ctx.dbUser?.encryptedToken);
   const username = ctx.dbUser?.vercelUsername;
 

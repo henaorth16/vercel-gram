@@ -15,6 +15,7 @@ Your privacy and security are the highest priority of **vercel-gram**. This docu
 ## 2. What Information We Collect & Store
 When you interact with the bot, we only store the bare minimum required to deliver the monitoring services:
 * **Telegram User ID & Username**: Used solely to route project notifications and verify access permissions.
+* **Basic Start Analytics (`BotUser`)**: When you run `/start`, we persistently store your Telegram User ID, username (if set), first name, start count, and first/last `/start` timestamps for basic bot usage analytics.
 * **Vercel Personal Access Token (Encrypted)**: Used exclusively to interact with the official Vercel REST API on your behalf.
 * **Active Workspace Selection**: Remembers whether you are currently viewing your Personal account or a specific Vercel Team.
 * **Notification Preferences**: Flags for which build statuses trigger Telegram notifications (e.g. success, error).
@@ -37,7 +38,7 @@ We **never** collect, inspect, or store your application code, environment varia
 
 ## 4. User Rights & Data Deletion (`/disconnect`)
 You retain 100% control over your data:
-- **Instant Revocation**: Run `/disconnect` at any time to instantly and permanently wipe your Telegram ID, encrypted credentials, and preferences from our database.
+- **Instant Revocation**: Run `/disconnect` at any time to instantly and permanently wipe your connected account record (encrypted credentials, workspace selection, and notification preferences) from our database. Basic `/start` analytics records (`BotUser`) are stored separately and persist across disconnects.
 - **Vercel Dashboard Revocation**: You can also delete or revoke your token at any time directly on [vercel.com/account/tokens](https://vercel.com/account/tokens), instantly cutting off all API access.
 
 ---
